@@ -18,13 +18,17 @@ The buyer is sent to your Lenden payment page for the order total; when Lenden c
 
 ## Setup
 
-1. Build the zip (`bin/build-zip.sh` → `dist/lenden-woocommerce.zip`) and install it from Plugins → Add New → Upload Plugin.
+1. Get the zip: download it from your Lenden panel (Apps → WooCommerce plugin) or build it here (`bin/build-zip.sh` → `dist/lenden-woocommerce.zip`). Install it from Plugins → Add New → Upload Plugin.
 2. In Lenden: Apps → add an app for the store. Copy the API key (`lak_…`, shown once) and the webhook secret (`whsec_…`).
 3. In WordPress: WooCommerce → Settings → Payments → Lenden. Enter the Lenden server URL, API key and webhook secret, enable it, save.
 4. Copy the webhook URL shown on that page into the app in Lenden. If the app has allowed domains, add the store's domain (the success and cancel URLs point to the store). Send a ping from Lenden to check it.
 5. Set the store currency to Bangladeshi Taka (BDT).
 
 Lenden in production only calls public addresses, so the store must be reachable from the Lenden server.
+
+## Releasing
+
+Raise the version in `lenden-woocommerce.php` (header and `LENDEN_WC_VERSION`) and in `readme.txt` (Stable tag, changelog), run `bin/build-zip.sh`, and copy `dist/lenden-woocommerce.zip` to `public/downloads/` in the Lenden repository so every Lenden panel offers the new version.
 
 ## Hooks
 

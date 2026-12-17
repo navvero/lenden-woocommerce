@@ -32,7 +32,7 @@ You need your own Lenden server. Lenden is free software; see https://github.com
 
 == Installation ==
 
-1. In WordPress, go to Plugins → Add New → Upload Plugin, choose `lenden-woocommerce.zip` and activate it.
+1. Download `lenden-woocommerce.zip` from your Lenden panel (Apps → WooCommerce plugin). In WordPress, go to Plugins → Add New → Upload Plugin, choose the zip and activate it.
 2. In Lenden, open Apps and add an app for the store. Copy its API key (shown once) and its webhook secret.
 3. In WordPress, go to WooCommerce → Settings → Payments → Lenden. Enter your Lenden server URL, the API key and the webhook secret, enable it and save.
 4. The settings page shows the store's webhook URL (`https://your-store/wp-json/lenden/v1/webhook`). Paste it as the app's webhook URL in Lenden. If the app lists allowed domains, add the store's domain. Send a test event (ping) from the app in Lenden to check that the store answers.
