@@ -1,0 +1,52 @@
+name: CI
+
+# Checks every pull request (and pushes to main): every PHP file parses on the PHP versions the
+# plugin supports, the version numbers agree, and the installable zip builds.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.0", "8.1", "8.2", "8.3", "8.4"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Lint PHP
+        run: find . -name '*.php' -not -path './dev/*' -print0 | xargs -0 -n1 php -l
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check version numbers
+        run: bin/check-version.sh
+
+      - name: Build the zip
+        run: bin/build-zip.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lenden-woocommerce
+          path: dist/lenden-woocommerce.zip

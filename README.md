@@ -1,5 +1,9 @@
 # Lenden for WooCommerce
 
+[![CI](https://github.com/navvero/lenden-woocommerce/actions/workflows/ci.yml/badge.svg)](https://github.com/navvero/lenden-woocommerce/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/navvero/lenden-woocommerce)](https://github.com/navvero/lenden-woocommerce/releases/latest)
+[![License: GPL v2 or later](https://img.shields.io/badge/License-GPL_v2%2B-blue.svg)](LICENSE)
+
 A WooCommerce payment gateway for [Lenden](https://github.com/navvero/lenden), the self-hosted payment server that takes bKash, Nagad, Rocket and other mobile wallet payments into your own wallets and confirms them from the money-received SMS.
 
 The buyer is sent to your Lenden payment page for the order total; when Lenden confirms the payment, a signed webhook marks the order paid. The WordPress.org description is in [readme.txt](readme.txt).
@@ -18,7 +22,7 @@ The buyer is sent to your Lenden payment page for the order total; when Lenden c
 
 ## Setup
 
-1. Get the zip: download it from your Lenden panel (Apps → WooCommerce plugin) or build it here (`bin/build-zip.sh` → `dist/lenden-woocommerce.zip`). Install it from Plugins → Add New → Upload Plugin.
+1. Get `lenden-woocommerce.zip` from the [latest release](https://github.com/navvero/lenden-woocommerce/releases/latest) or from your Lenden panel (Apps → WooCommerce plugin), and install it from Plugins → Add New → Upload Plugin. (GitHub's "Source code" downloads are not installable plugins.)
 2. In Lenden: Apps → add an app for the store. Copy the API key (`lak_…`, shown once) and the webhook secret (`whsec_…`).
 3. In WordPress: WooCommerce → Settings → Payments → Lenden. Enter the Lenden server URL, API key and webhook secret, enable it, save.
 4. Copy the webhook URL shown on that page into the app in Lenden. If the app has allowed domains, add the store's domain (the success and cancel URLs point to the store). Send a ping from Lenden to check it.
@@ -28,7 +32,9 @@ Lenden in production only calls public addresses, so the store must be reachable
 
 ## Releasing
 
-Raise the version in `lenden-woocommerce.php` (header and `LENDEN_WC_VERSION`) and in `readme.txt` (Stable tag, changelog), run `bin/build-zip.sh`, and copy `dist/lenden-woocommerce.zip` to `public/downloads/` in the Lenden repository so every Lenden panel offers the new version.
+1. Raise the version in `lenden-woocommerce.php` (header and `LENDEN_WC_VERSION`) and in `readme.txt` (Stable tag), and add a changelog entry there. `bin/check-version.sh` checks they agree.
+2. Push a tag such as `v1.0.1`. The Release workflow builds `lenden-woocommerce.zip` and publishes a GitHub release with it and the changelog entry as notes.
+3. Copy that zip to `public/downloads/` in the Lenden repository, so every Lenden panel offers the new version.
 
 ## Hooks
 
@@ -48,6 +54,10 @@ dev/setup.sh
 ```
 
 The store is at http://localhost:8091 (admin / admin), in BDT with one product. Run Lenden on the same machine on port 5191 (in development mode, so it may call the store's localhost webhook). `dev/mu-plugins/lenden-dev.php` connects the container's requests for `localhost:5191` to the host, so the checkout links Lenden returns open in your browser. In Lenden, create an app with the webhook URL `http://localhost:8091/wp-json/lenden/v1/webhook` and enter its key and secret in the plugin settings.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, report security problems privately as described in [SECURITY.md](SECURITY.md), and follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

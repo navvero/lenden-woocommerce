@@ -1,0 +1,39 @@
+name: Release
+
+# Pushing a tag like v1.0.1 builds the installable zip and publishes a GitHub release with it.
+# The version in the plugin header, LENDEN_WC_VERSION and readme.txt must match the tag.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check version numbers
+        run: bin/check-version.sh "$GITHUB_REF_NAME"
+
+      - name: Build the zip
+        run: bin/build-zip.sh
+
+      - name: Release notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="= $version =" '$0==v{f=1;next} /^= /{f=0} f' readme.txt > notes.md
+          {
+            echo
+            echo "**Install:** download \`lenden-woocommerce.zip\` below, then in WordPress go to Plugins → Add New → Upload Plugin. Every Lenden server also offers it under Apps → WooCommerce plugin."
+          } >> notes.md
+          cat notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/lenden-woocommerce.zip --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

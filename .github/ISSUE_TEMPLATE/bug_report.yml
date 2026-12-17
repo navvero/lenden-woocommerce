@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in the plugin doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste real API keys, webhook secrets, phone numbers, TrxIDs or server addresses: replace them with made-up ones.
+        Security problems go through **Security → Report a vulnerability**, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. …\n2. …\n3. …"
+    validations:
+      required: true
+  - type: dropdown
+    id: checkout
+    attributes:
+      label: Checkout
+      options:
+        - Checkout block
+        - Classic checkout (shortcode)
+        - Pay for order (My account)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Plugin, WordPress, WooCommerce, PHP, and the Lenden commit or date.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or order notes
+      description: WooCommerce → Status → Logs (source "lenden", with Debug log on) and the order's notes.
+      render: text
