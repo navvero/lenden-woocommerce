@@ -1,0 +1,70 @@
+=== Lenden for WooCommerce ===
+Contributors: navvero
+Tags: bkash, nagad, rocket, payment gateway, bangladesh
+Requires at least: 6.3
+Tested up to: 6.9
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Take bKash, Nagad, Rocket and other mobile wallet payments straight into your own wallets, confirmed automatically by your self-hosted Lenden server.
+
+== Description ==
+
+Lenden is a self-hosted, open-source payment server for Bangladesh. Buyers send money to your own personal or merchant wallets (bKash, Nagad, Rocket, Upay, CellFin, Tap, OK Wallet, iPay, Pathao Pay), an Android phone that holds the wallet SIM forwards the money-received SMS, and Lenden matches the transaction ID and amount. No payment company sits in between and there is no per-payment fee.
+
+This plugin connects a WooCommerce store to your Lenden server:
+
+* At checkout the buyer is sent to your Lenden payment page for the order total, picks a wallet, sends the money and enters the TrxID.
+* When Lenden confirms the payment, it tells the store with a signed webhook and the order moves to Processing, with the wallet, TrxID and payer number in the order notes.
+* When the buyer comes back to the store, the plugin also asks Lenden directly, so the order is up to date even if the webhook is late.
+* Expired payments mark the order Failed; cancelled payments cancel it; refunds made in Lenden are added to the order as WooCommerce refunds.
+* Cancelling an order in the store closes its open Lenden payment.
+* Works with the Checkout block and the classic checkout, and with High-Performance Order Storage.
+
+You need your own Lenden server. Lenden is free software; see https://github.com/navvero/lenden.
+
+= Requirements =
+
+* A Lenden server you run, reachable from the store over HTTPS.
+* Store currency set to Bangladeshi Taka (BDT). The payment method is hidden for other currencies.
+
+== Installation ==
+
+1. In WordPress, go to Plugins → Add New → Upload Plugin, choose `lenden-woocommerce.zip` and activate it.
+2. In Lenden, open Apps and add an app for the store. Copy its API key (shown once) and its webhook secret.
+3. In WordPress, go to WooCommerce → Settings → Payments → Lenden. Enter your Lenden server URL, the API key and the webhook secret, enable it and save.
+4. The settings page shows the store's webhook URL (`https://your-store/wp-json/lenden/v1/webhook`). Paste it as the app's webhook URL in Lenden. If the app lists allowed domains, add the store's domain. Send a test event (ping) from the app in Lenden to check that the store answers.
+5. Place a small test order and pay it.
+
+== Frequently Asked Questions ==
+
+= Why doesn't the payment method show at checkout? =
+
+It is shown only when it is enabled, the server URL and API key are filled in, and the order is in BDT.
+
+= The buyer paid but the order is still Pending payment. =
+
+Check that the webhook URL in Lenden matches the one on the plugin's settings page and that the webhook secret is the same in both places. Lenden lists every delivery and its result on the app's page and retries failed ones for about two days. Turn on the debug log in the plugin settings and look under WooCommerce → Status → Logs (source "lenden").
+
+= An order went On hold. =
+
+Either the paid amount did not match the order total, or Lenden reversed a payment that was confirmed before its SMS arrived and the money never came. The order notes say which.
+
+= Can I refund from WooCommerce? =
+
+Refund in Lenden (the money goes back from your wallet by hand). The plugin adds the refund to the order when Lenden reports it.
+
+= Does the plugin send data anywhere else? =
+
+No. It talks only to the Lenden server you enter: the order total, order number and the buyer's name, phone and email, so they show on your Lenden payment.
+
+== External services ==
+
+This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id and number, total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
+
+== Changelog ==
+
+= 1.0.0 =
+* First release.

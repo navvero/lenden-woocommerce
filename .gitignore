@@ -1,0 +1,4 @@
+/dist/
+/.claude/
+*.zip
+.DS_Store
