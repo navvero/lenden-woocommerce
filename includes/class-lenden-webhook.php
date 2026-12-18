@@ -108,9 +108,16 @@ class Lenden_Webhook {
 		}
 		$order = $order_id ? wc_get_order( $order_id ) : null;
 		// Not one of this store's payments (another app or store sharing the secret): nothing to do.
-		if ( '' === $payment_id || ! $order || Lenden_Gateway::ID !== $order->get_payment_method() || ! in_array( $payment_id, (array) $order->get_meta( '_lenden_payment_ids' ), true ) ) {
+		if ( '' === $payment_id || ! $order || ! in_array( $payment_id, (array) $order->get_meta( '_lenden_payment_ids' ), true ) ) {
 			$gateway->log( sprintf( 'Webhook %s for payment %s ignored: no matching order.', $type, $payment_id ) );
 			return self::reply( 200, 'ignored' );
+		}
+		if ( Lenden_Gateway::ID !== $order->get_payment_method() ) {
+			// The buyer switched to another method after starting this payment; money may still have come.
+			wc_get_logger()->warning(
+				sprintf( 'Webhook %s: payment %s belongs to order %d, which now uses the payment method "%s". Applying it anyway.', $type, $payment_id, $order_id, $order->get_payment_method() ),
+				array( 'source' => 'lenden' )
+			);
 		}
 
 		$payment = $gateway->api()->get_payment( $payment_id );

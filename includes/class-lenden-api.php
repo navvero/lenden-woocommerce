@@ -60,11 +60,12 @@ class Lenden_API {
 	/**
 	 * One payment by its Lenden id.
 	 *
-	 * @param string $id Payment id.
+	 * @param string $id      Payment id.
+	 * @param int    $timeout Seconds to wait for Lenden.
 	 * @return array|WP_Error
 	 */
-	public function get_payment( $id ) {
-		return $this->request( 'GET', '/api/v1/payments/' . rawurlencode( $id ) );
+	public function get_payment( $id, $timeout = 20 ) {
+		return $this->request( 'GET', '/api/v1/payments/' . rawurlencode( $id ), null, $timeout );
 	}
 
 	/**
@@ -90,19 +91,22 @@ class Lenden_API {
 	/**
 	 * Send one request and unwrap `{ payment }` or `{ error: { code, message } }`.
 	 *
-	 * @param string     $method HTTP method.
-	 * @param string     $path   Path on the server.
-	 * @param array|null $body   JSON body.
+	 * @param string     $method  HTTP method.
+	 * @param string     $path    Path on the server.
+	 * @param array|null $body    JSON body.
+	 * @param int        $timeout Seconds to wait for Lenden.
 	 * @return array|WP_Error
 	 */
-	private function request( $method, $path, $body = null ) {
+	private function request( $method, $path, $body = null, $timeout = 20 ) {
 		if ( ! $this->is_configured() ) {
 			return new WP_Error( 'not_configured', __( 'Lenden server URL or API key is missing.', 'lenden-woocommerce' ) );
 		}
 		$args = array(
-			'method'  => $method,
-			'timeout' => 20,
-			'headers' => array(
+			'method'      => $method,
+			'timeout'     => (int) $timeout,
+			// Never follow a redirect: it would carry the API key to another address.
+			'redirection' => 0,
+			'headers'     => array(
 				'Authorization' => 'Bearer ' . $this->api_key,
 				'Accept'        => 'application/json',
 				'User-Agent'    => 'Lenden-WooCommerce/' . LENDEN_WC_VERSION,

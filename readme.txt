@@ -1,10 +1,10 @@
 === Lenden for WooCommerce ===
 Contributors: navvero
 Tags: bkash, nagad, rocket, payment gateway, bangladesh
-Requires at least: 6.3
-Tested up to: 6.9
+Requires at least: 6.5
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ Check that the webhook URL in Lenden matches the one on the plugin's settings pa
 
 = An order went On hold. =
 
-Either the paid amount did not match the order total, or Lenden reversed a payment that was confirmed before its SMS arrived and the money never came. The order notes say which.
+The paid amount did not match the order total, Lenden's SMS showed that less money arrived than was asked, or Lenden reversed a payment that was confirmed before its SMS arrived and the money never came. The order notes say which.
 
 = Can I refund from WooCommerce? =
 
@@ -65,6 +65,16 @@ No. It talks only to the Lenden server you enter: the order total, order number 
 This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id and number, total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
 
 == Changelog ==
+
+= 1.0.1 =
+* Orders go On hold when Lenden's SMS shows that less money arrived than the payment asked for.
+* Two requests can no longer complete the same order at once (safer order lock, also with an object cache).
+* Webhooks for an order's own Lenden payments are applied even if the order was switched to another payment method.
+* A new payment is made when the order's last Lenden payment has expired or was cancelled, instead of reusing it.
+* The API key is never sent on to a redirect address, and the order-received page waits at most 5 seconds for Lenden.
+* The server URL must use https:// (plain http:// only for localhost and .test development addresses).
+* Leftover order locks are removed when the plugin is deleted.
+* Requires WordPress 6.5 or later; tested up to WordPress 7.2 and WooCommerce 11.4.
 
 = 1.0.0 =
 * First release.

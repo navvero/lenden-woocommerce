@@ -13,7 +13,6 @@ defined( 'ABSPATH' ) || exit;
  * Order meta:
  * - `_lenden_payment_id`  the Lenden payment the order is waiting for now ('' while it is being replaced).
  * - `_lenden_payment_ids` every Lenden payment made for the order (webhooks for others are ignored).
- * - `_lenden_external_id` the externalId sent to Lenden (the order id).
  */
 class Lenden_Gateway extends WC_Payment_Gateway {
 
@@ -153,7 +152,21 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 * @return string
 	 */
 	public function validate_server_url_field( $key, $value ) {
-		return untrailingslashit( esc_url_raw( trim( (string) $value ) ) );
+		$url = untrailingslashit( esc_url_raw( trim( (string) $value ) ) );
+		if ( '' === $url ) {
+			return '';
+		}
+		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+		$host   = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		// Plain http only for development hosts; the API key must never cross the internet unencrypted.
+		$is_dev = in_array( $host, array( 'localhost', '127.0.0.1', '[::1]' ), true ) || (bool) preg_match( '/\.(?:localhost|test)$/', $host );
+		if ( '' !== $host && ( 'https' === $scheme || ( 'http' === $scheme && $is_dev ) ) ) {
+			return $url;
+		}
+		if ( class_exists( 'WC_Admin_Settings' ) ) {
+			WC_Admin_Settings::add_error( __( 'The Lenden server URL must start with https:// (plain http:// is allowed only for localhost and .test development addresses). The previous URL was kept.', 'lenden-woocommerce' ) );
+		}
+		return (string) $this->get_option( $key );
 	}
 
 	/**
@@ -219,7 +232,6 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		}
 
 		$external_id = (string) $order->get_id();
-		$order->update_meta_data( '_lenden_external_id', $external_id );
 
 		$payment = $this->api()->create_payment( $this->payment_body( $order, $external_id ) );
 		if ( is_wp_error( $payment ) && 'external_id_conflict' === $payment->get_error_code() ) {
@@ -316,8 +328,12 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		if ( is_wp_error( $existing ) ) {
 			return $existing;
 		}
+		if ( in_array( $existing['status'], array( 'expired', 'cancelled' ), true ) ) {
+			// Already closed: there is nothing to cancel, so start a new one.
+			return $api->create_payment( $this->payment_body( $order, $external_id ) );
+		}
 		if ( 'pending' !== $existing['status'] ) {
-			// Paid or being checked: hand it back as it is, the caller deals with it.
+			// Paid, refunded or being checked: hand it back as it is, the caller deals with it.
 			return $existing;
 		}
 		$this->remember_payment( $order, $existing['id'] );
@@ -378,6 +394,8 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			return;
 		}
 		$is_current = $order->get_meta( '_lenden_payment_id' ) === $payment['id'];
+		// A closed payment only fails or cancels an order that still waits for Lenden, not one moved to another method.
+		$uses_lenden = self::ID === $order->get_payment_method();
 
 		switch ( $payment['status'] ) {
 			case 'paid':
@@ -390,7 +408,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 				break;
 
 			case 'expired':
-				if ( $is_current && $order->has_status( array( 'pending', 'on-hold' ) ) ) {
+				if ( $is_current && $uses_lenden && $order->has_status( array( 'pending', 'on-hold' ) ) ) {
 					self::set_status( $order, 'failed', __( 'The Lenden payment expired before the buyer paid.', 'lenden-woocommerce' ) );
 				}
 				break;
@@ -402,7 +420,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 				if ( $order->is_paid() && self::paid_by( $order, $payment ) ) {
 					// The owner reversed a payment that was confirmed before its SMS came, and the money never arrived.
 					self::set_status( $order, 'on-hold', __( 'Lenden reversed this payment: the money never arrived. Do not ship until it is sorted out.', 'lenden-woocommerce' ) );
-				} elseif ( $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
+				} elseif ( $uses_lenden && $order->has_status( array( 'pending', 'on-hold', 'failed' ) ) ) {
 					self::set_status( $order, 'cancelled', __( 'The Lenden payment was cancelled.', 'lenden-woocommerce' ) );
 				}
 				break;
@@ -432,7 +450,10 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 */
 	private static function mark_paid( WC_Order $order, array $payment ) {
 		if ( ! $order->has_status( self::PAYABLE_STATUSES ) ) {
-			if ( ! self::paid_by( $order, $payment ) && ! in_array( $payment['id'], (array) $order->get_meta( '_lenden_extra_paid' ), true ) ) {
+			if ( self::paid_by( $order, $payment ) ) {
+				// Paid already by this payment; its SMS may have arrived since and shown less money.
+				self::hold_if_short( $order, $payment );
+			} elseif ( ! in_array( $payment['id'], (array) $order->get_meta( '_lenden_extra_paid' ), true ) ) {
 				$extra   = (array) $order->get_meta( '_lenden_extra_paid' );
 				$extra[] = $payment['id'];
 				$order->update_meta_data( '_lenden_extra_paid', $extra );
@@ -485,6 +506,29 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		$order->update_meta_data( '_lenden_paid_payment_id', $payment['id'] );
 		$order->add_order_note( $note );
 		$order->payment_complete( $payment['trxId'] ? $payment['trxId'] : $payment['id'] );
+		self::hold_if_short( $order, $payment );
+	}
+
+	/**
+	 * Put the order on hold (once) when Lenden's SMS shows less money than the payment asked for.
+	 *
+	 * @param WC_Order $order   Order.
+	 * @param array    $payment Payment.
+	 */
+	private static function hold_if_short( WC_Order $order, array $payment ) {
+		if ( ! isset( $payment['paidAmount'] ) || '' === (string) $payment['paidAmount'] || $order->has_status( 'on-hold' ) ) {
+			return;
+		}
+		$asked = (float) $payment['amount'] + ( isset( $payment['fee'] ) ? (float) $payment['fee'] : 0.0 );
+		if ( (float) $payment['paidAmount'] + 0.009 >= $asked ) {
+			return;
+		}
+		self::set_status(
+			$order,
+			'on-hold',
+			/* translators: 1: amount that arrived, 2: amount asked (payment amount plus fee) */
+			sprintf( __( 'Lenden\'s SMS shows only ৳%1$s arrived of ৳%2$s asked. Check before shipping.', 'lenden-woocommerce' ), wc_format_decimal( $payment['paidAmount'], 2 ), wc_format_decimal( $asked, 2 ) )
+		);
 	}
 
 	/**
@@ -555,7 +599,8 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		if ( '' === $payment_id || ! $gateway ) {
 			return;
 		}
-		$payment = $gateway->api()->get_payment( $payment_id );
+		// Short timeout: the buyer is waiting for this page; the webhook catches up if Lenden is slow.
+		$payment = $gateway->api()->get_payment( $payment_id, 5 );
 		if ( is_wp_error( $payment ) ) {
 			self::log_static( sprintf( 'Order %d: checking payment %s failed: %s', $order->get_id(), $payment_id, $payment->get_error_message() ), 'error' );
 			return;
@@ -605,22 +650,33 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 * @return bool
 	 */
 	public static function with_lock( $order_id, callable $callback ) {
-		$name = 'lenden_wc_lock_' . absint( $order_id );
-		if ( ! add_option( $name, time(), '', 'no' ) ) {
-			$since = (int) get_option( $name );
-			if ( $since && time() - $since < 60 ) {
-				return false;
-			}
-			// A stale lock from a request that died.
-			delete_option( $name );
-			if ( ! add_option( $name, time(), '', 'no' ) ) {
-				return false;
-			}
+		global $wpdb;
+		$name  = 'lenden_wc_lock_' . absint( $order_id );
+		$now   = time();
+		$token = wp_generate_uuid4() . '|' . $now;
+		// One atomic statement straight on the table (no object cache): take the lock if it is free
+		// or stale (older than 60 seconds, from a request that died), otherwise leave it alone.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no') ON DUPLICATE KEY UPDATE option_value = IF(CAST(SUBSTRING_INDEX(option_value, '|', -1) AS UNSIGNED) < %d, %s, option_value)",
+				$name,
+				$token,
+				$now - 60,
+				$token
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$holder = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+		if ( $holder !== $token ) {
+			return false;
 		}
 		try {
 			$callback();
 		} finally {
-			delete_option( $name );
+			// Release only our own lock, never one a later request took over.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $name, $token ) );
 		}
 		return true;
 	}

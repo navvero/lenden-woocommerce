@@ -1,10 +1,10 @@
 <?php
 /**
  * Plugin Name:       Lenden for WooCommerce
- * Plugin URI:        https://github.com/navvero/lenden
+ * Plugin URI:        https://github.com/navvero/lenden-woocommerce
  * Description:       Take bKash, Nagad, Rocket and other mobile wallet payments into your own wallets through your self-hosted Lenden server.
- * Version:           1.0.0
- * Requires at least: 6.3
+ * Version:           1.0.1
+ * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Navvero
  * Author URI:        https://github.com/navvero
@@ -13,14 +13,14 @@
  * Text Domain:       lenden-woocommerce
  * Requires Plugins:  woocommerce
  * WC requires at least: 8.0
- * WC tested up to:   11.3
+ * WC tested up to:   11.4
  *
  * @package Lenden_WooCommerce
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'LENDEN_WC_VERSION', '1.0.0' );
+define( 'LENDEN_WC_VERSION', '1.0.1' );
 define( 'LENDEN_WC_FILE', __FILE__ );
 define( 'LENDEN_WC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LENDEN_WC_URL', plugin_dir_url( __FILE__ ) );

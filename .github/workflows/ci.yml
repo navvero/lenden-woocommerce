@@ -46,7 +46,7 @@ jobs:
       - name: Build the zip
         run: bin/build-zip.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lenden-woocommerce
           path: dist/lenden-woocommerce.zip

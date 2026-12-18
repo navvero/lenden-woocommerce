@@ -12,7 +12,7 @@ The buyer is sent to your Lenden payment page for the order total; when Lenden c
 
 - Redirects the buyer to the Lenden checkout (`POST /api/v1/payments`, `externalId` = order id, so a retried checkout reuses the same payment).
 - Webhook at `/wp-json/lenden/v1/webhook`: checks `X-Lenden-Signature` (HMAC-SHA256, constant-time compare, at most 5 minutes old), then reads the payment fresh from Lenden and applies it, so events can arrive late, twice or out of order.
-  - `payment.paid` → `payment_complete(TrxID)` with a note (wallet, TrxID, payer number, fee). If the paid amount doesn't match the order total the order goes On hold instead.
+  - `payment.paid` → `payment_complete(TrxID)` with a note (wallet, TrxID, payer number, fee). If the paid amount doesn't match the order total the order goes On hold instead, and a paid order goes On hold when Lenden's SMS shows less money arrived than was asked (`paidAmount` below `amount + fee`).
   - `payment.expired` → Failed; `payment.cancelled` → Cancelled (or On hold when Lenden reverses a payment it had confirmed before the SMS came).
   - `payment.refunded` → a WooCommerce refund for the amount refunded in Lenden (never more than the order total, never twice).
 - The order-received page asks Lenden (`GET /api/v1/payments/:id`) too, in case the webhook is late.
