@@ -121,6 +121,12 @@ class Lenden_API {
 			return $response;
 		}
 		$status = (int) wp_remote_retrieve_response_code( $response );
+		// Redirects aren't followed (the key must not travel on): say which address to use instead.
+		if ( $status >= 300 && $status < 400 ) {
+			$location = (string) wp_remote_retrieve_header( $response, 'location' );
+			/* translators: %s: the address the server redirects to */
+			return new WP_Error( 'server_redirects', sprintf( __( 'The Lenden server URL redirects to %s. Enter the final address (usually with https:// and without or with www.) in the settings.', 'lenden-woocommerce' ), $location ? $location : '?' ), array( 'status' => $status ) );
+		}
 		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $status >= 200 && $status < 300 && is_array( $data ) && isset( $data['payment'] ) && is_array( $data['payment'] ) ) {
 			return $data['payment'];

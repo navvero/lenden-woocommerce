@@ -4,7 +4,7 @@ Tags: bkash, nagad, rocket, payment gateway, bangladesh
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,10 @@ No. It talks only to the Lenden server you enter: the order total, order number 
 This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id and number, total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
 
 == Changelog ==
+
+= 1.0.2 =
+* A short payment puts the order On hold only once: after you check it and release the order, a later update from Lenden doesn't hold it again.
+* If the Lenden server URL redirects (for example http to https, or with or without www), the error now says which address to enter.
 
 = 1.0.1 =
 * Orders go On hold when Lenden's SMS shows that less money arrived than the payment asked for.

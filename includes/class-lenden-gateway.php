@@ -516,13 +516,15 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 * @param array    $payment Payment.
 	 */
 	private static function hold_if_short( WC_Order $order, array $payment ) {
-		if ( ! isset( $payment['paidAmount'] ) || '' === (string) $payment['paidAmount'] || $order->has_status( 'on-hold' ) ) {
+		// Once per payment: an owner who checked it and released the order isn't overruled by a later webhook.
+		if ( ! isset( $payment['paidAmount'] ) || '' === (string) $payment['paidAmount'] || $order->has_status( 'on-hold' ) || (string) $order->get_meta( '_lenden_short_held' ) === $payment['id'] ) {
 			return;
 		}
 		$asked = (float) $payment['amount'] + ( isset( $payment['fee'] ) ? (float) $payment['fee'] : 0.0 );
 		if ( (float) $payment['paidAmount'] + 0.009 >= $asked ) {
 			return;
 		}
+		$order->update_meta_data( '_lenden_short_held', $payment['id'] );
 		self::set_status(
 			$order,
 			'on-hold',
