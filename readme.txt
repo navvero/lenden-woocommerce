@@ -4,7 +4,7 @@ Tags: bkash, nagad, rocket, payment gateway, bangladesh
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,9 +62,17 @@ No. It talks only to the Lenden server you enter: the order total, order number 
 
 == External services ==
 
-This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id and number, total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
+This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id, number and key, the total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
 
 == Changelog ==
+
+= 1.0.4 =
+* A buyer whose bank or QR payment is being checked is taken to its page instead of seeing an error when they pay again.
+* If WooCommerce can't complete an order, the webhook is no longer answered as done: Lenden sends it again until the order is paid.
+* Refunding money a buyer sent by mistake on top of the order total in Lenden no longer adds a refund to the order.
+* Two stores using one Lenden app no longer get each other's payment for the same order number; the checkout logs that each store needs its own app.
+* A billing email Lenden doesn't accept no longer stops the payment.
+* The webhook answers within Lenden's time limit when Lenden is slow, and the note for a short payment is clearer.
 
 = 1.0.3 =
 * A repeated webhook no longer cancels an order that is On hold because Lenden reversed its payment, and doesn't hold it again after you release it.

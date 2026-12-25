@@ -114,7 +114,8 @@ class Lenden_Webhook {
 			Lenden_Gateway::log( sprintf( 'Webhook %s: payment %s belongs to order %d, which now uses the payment method "%s". Applying it anyway.', $type, $payment_id, $order->get_id(), $order->get_payment_method() ), 'warning' );
 		}
 
-		$payment = $gateway->api()->get_payment( $payment_id );
+		// Lenden waits 10 seconds for this answer and retries later, so reading the payment must be quick.
+		$payment = $gateway->api()->get_payment( $payment_id, 5 );
 		if ( is_wp_error( $payment ) ) {
 			Lenden_Gateway::log( sprintf( 'Webhook %s: reading payment %s failed: %s', $type, $payment_id, $payment->get_error_message() ), 'error' );
 			return self::reply( 503, 'lenden_unreachable' );

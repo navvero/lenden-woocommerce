@@ -28,6 +28,11 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	const PAYABLE_STATUSES = array( 'pending', 'on-hold', 'failed', 'cancelled' );
 
 	/**
+	 * The email addresses Lenden accepts (stricter than `is_email()`).
+	 */
+	const EMAIL = "/^(?:[a-z0-9_'+-]+\\.)*[a-z0-9_'+-]*[a-z0-9_+-]@(?:[a-z0-9][a-z0-9-]*\\.)+[a-z]{2,}$/i";
+
+	/**
 	 * Set while this plugin itself cancels an order, so the cancel hook doesn't call Lenden back.
 	 *
 	 * @var bool
@@ -225,6 +230,9 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			// The order total changed since its last try: close the old payment and make a new one.
 			$payment = $this->replace_payment( $order );
 		}
+		if ( ! is_wp_error( $payment ) && ! self::belongs_to( $order, $payment ) ) {
+			$payment = self::other_store_error();
+		}
 		if ( is_wp_error( $payment ) ) {
 			self::log( sprintf( 'Order %d: creating the payment failed: %s %s', $order->get_id(), $payment->get_error_code(), $payment->get_error_message() ), 'error' );
 			return $this->checkout_error( __( 'The payment could not be started. Please try again in a moment.', 'lenden-woocommerce' ) );
@@ -242,9 +250,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 				'redirect' => $this->get_return_url( $order ),
 			);
 		}
-		if ( 'pending' !== $payment['status'] ) {
-			return $this->checkout_error( __( 'A payment for this order is being checked. Please wait for it to finish.', 'lenden-woocommerce' ) );
-		}
+		// A bank or QR payment being checked (review) shows its progress on Lenden's page.
 		if ( $is_new ) {
 			$order->add_order_note(
 				/* translators: %s: Lenden payment id */
@@ -274,7 +280,8 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			$customer['phone'] = $phone;
 		}
 		$email = $order->get_billing_email();
-		if ( $email && is_email( $email ) && strlen( $email ) <= 120 ) {
+		// Lenden refuses the whole payment over an email it can't accept, so only one it can is sent.
+		if ( strlen( $email ) <= 120 && preg_match( self::EMAIL, $email ) ) {
 			$customer['email'] = $email;
 		}
 
@@ -289,6 +296,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			'metadata'    => array(
 				'orderId'     => $order->get_id(),
 				'orderNumber' => (string) $order->get_order_number(),
+				'orderKey'    => $order->get_order_key(),
 				'source'      => 'woocommerce',
 			),
 			'successUrl'  => $this->get_return_url( $order ),
@@ -298,6 +306,29 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			$body['customer'] = $customer;
 		}
 		return apply_filters( 'lenden_wc_payment_body', $body, $order );
+	}
+
+	/**
+	 * Whether a payment Lenden found for the order's id was really made for this order. Two stores
+	 * using one Lenden app would otherwise get each other's payments for the same order number.
+	 * Payments made before version 1.0.4 carry no order key.
+	 *
+	 * @param WC_Order $order   Order.
+	 * @param array    $payment Payment.
+	 * @return bool
+	 */
+	private static function belongs_to( WC_Order $order, array $payment ) {
+		$key = $payment['metadata']['orderKey'] ?? null;
+		return ! is_string( $key ) || hash_equals( $order->get_order_key(), $key );
+	}
+
+	/**
+	 * The error for a payment that belongs to another store.
+	 *
+	 * @return WP_Error
+	 */
+	private static function other_store_error() {
+		return new WP_Error( 'other_store', __( 'Another store uses the same Lenden app and already has a payment for this order number. Give each store its own app in Lenden.', 'lenden-woocommerce' ) );
 	}
 
 	/**
@@ -312,6 +343,9 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		if ( is_wp_error( $existing ) || in_array( $existing['status'], array( 'paid', 'review' ), true ) ) {
 			// Paid or being checked: hand it back as it is, the caller deals with it.
 			return $existing;
+		}
+		if ( ! self::belongs_to( $order, $existing ) ) {
+			return self::other_store_error();
 		}
 		if ( 'pending' === $existing['status'] ) {
 			$this->remember_payment( $order, $existing['id'] );
@@ -370,20 +404,22 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 * @param int    $order_id Order id.
 	 * @param array  $payment  Payment as the API returns it.
 	 * @param string $source   What asked: checkout, webhook or return.
-	 * @return bool False when another request is working on the order.
+	 * @return bool False when another request is working on the order, or it couldn't be changed: try again later.
 	 */
 	public static function apply_payment( $order_id, array $payment, $source ) {
-		return self::with_lock(
+		$applied = true;
+		$locked  = self::with_lock(
 			$order_id,
-			static function () use ( $order_id, $payment, $source ) {
+			static function () use ( $order_id, $payment, $source, &$applied ) {
 				// Read after taking the lock: another request may just have changed it.
 				$order = wc_get_order( $order_id );
 				if ( $order && in_array( $payment['id'], (array) $order->get_meta( '_lenden_payment_ids' ), true ) ) {
-					self::update_order( $order, $payment );
-					self::log( sprintf( 'Order %d: payment %s is %s (%s).', $order_id, $payment['id'], $payment['status'], $source ) );
+					$applied = self::update_order( $order, $payment );
+					self::log( sprintf( 'Order %d: payment %s is %s (%s)%s', $order_id, $payment['id'], $payment['status'], $source, $applied ? '.' : ', but the order could not be updated.' ), $applied ? 'info' : 'error' );
 				}
 			}
 		);
+		return $locked && $applied;
 	}
 
 	/**
@@ -391,6 +427,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 *
 	 * @param WC_Order $order   Order.
 	 * @param array    $payment Payment.
+	 * @return bool False when WooCommerce couldn't complete the order.
 	 */
 	private static function update_order( WC_Order $order, array $payment ) {
 		$paid_by = self::paid_by( $order, $payment );
@@ -399,7 +436,9 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 
 		switch ( $payment['status'] ) {
 			case 'paid':
-				self::mark_paid( $order, $payment );
+				if ( ! self::mark_paid( $order, $payment ) ) {
+					return false;
+				}
 				self::sync_refunds( $order, $payment );
 				break;
 
@@ -426,6 +465,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 				}
 				break;
 		}
+		return true;
 	}
 
 	/**
@@ -444,12 +484,13 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	 *
 	 * @param WC_Order $order   Order.
 	 * @param array    $payment Payment.
+	 * @return bool False when WooCommerce couldn't complete the order.
 	 */
 	private static function mark_paid( WC_Order $order, array $payment ) {
 		if ( self::paid_by( $order, $payment ) ) {
 			// Paid already by this payment; its SMS may have arrived since and shown less money.
 			self::hold_if_short( $order, $payment );
-			return;
+			return true;
 		}
 		if ( ! $order->has_status( self::PAYABLE_STATUSES ) ) {
 			$extra = array_filter( (array) $order->get_meta( '_lenden_extra_paid' ) );
@@ -462,7 +503,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 					sprintf( __( 'Lenden payment %s also paid this order, which was already paid. Refund it in Lenden.', 'lenden-woocommerce' ), $payment['id'] )
 				);
 			}
-			return;
+			return true;
 		}
 
 		$transaction_id = $payment['trxId'] ? $payment['trxId'] : $payment['id'];
@@ -478,7 +519,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 				/* translators: 1: Lenden payment id, 2: paid amount, 3: order total */
 				sprintf( __( 'Lenden payment %1$s of ৳%2$s does not match the order total ৳%3$s. Check it before shipping.', 'lenden-woocommerce' ), $payment['id'], $payment['amount'], wc_format_decimal( $total, 2 ) )
 			);
-			return;
+			return true;
 		}
 
 		/* translators: %s: Lenden payment id */
@@ -505,13 +546,19 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		}
 
 		$order->update_meta_data( '_lenden_paid_payment_id', $payment['id'] );
+		if ( ! $order->payment_complete( $transaction_id ) ) {
+			// WooCommerce logged why. The order isn't paid here yet, so the next webhook tries again.
+			$order->delete_meta_data( '_lenden_paid_payment_id' );
+			$order->save();
+			return false;
+		}
 		$order->add_order_note( implode( ' ', $note ) );
-		$order->payment_complete( $transaction_id );
 		self::hold_if_short( $order, $payment );
+		return true;
 	}
 
 	/**
-	 * Hold a paid order when Lenden's SMS shows less money than the payment asked for.
+	 * Hold a paid order when Lenden recorded less money than the payment asked for.
 	 *
 	 * @param WC_Order $order   Order.
 	 * @param array    $payment Payment.
@@ -526,7 +573,7 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 			$payment,
 			'_lenden_short_held',
 			/* translators: 1: amount that arrived, 2: amount asked (payment amount plus fee) */
-			sprintf( __( 'Lenden\'s SMS shows only ৳%1$s arrived of ৳%2$s asked. Check before shipping.', 'lenden-woocommerce' ), $payment['paidAmount'], wc_format_decimal( $asked, 2 ) )
+			sprintf( __( 'Lenden recorded only ৳%1$s of the ৳%2$s asked. Check before shipping.', 'lenden-woocommerce' ), $payment['paidAmount'], wc_format_decimal( $asked, 2 ) )
 		);
 	}
 
@@ -553,7 +600,8 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Add WooCommerce refunds for money refunded in Lenden (never more than the order total).
+	 * Add WooCommerce refunds for money refunded in Lenden (never more than the order total). Money
+	 * the buyer sent on top of what was asked goes back first: that part was never the order's.
 	 *
 	 * @param WC_Order $order   Order.
 	 * @param array    $payment Payment.
@@ -562,7 +610,8 @@ class Lenden_Gateway extends WC_Payment_Gateway {
 		if ( ! self::paid_by( $order, $payment ) ) {
 			return;
 		}
-		$refunded = min( (float) $payment['refundedAmount'], (float) $order->get_total() );
+		$extra    = null === $payment['paidAmount'] ? 0.0 : max( 0.0, (float) $payment['paidAmount'] - (float) $payment['amount'] - (float) $payment['fee'] );
+		$refunded = min( max( 0.0, (float) $payment['refundedAmount'] - $extra ), (float) $order->get_total() );
 		$missing  = round( $refunded - (float) $order->get_total_refunded(), 2 );
 		if ( $missing <= 0 ) {
 			return;
