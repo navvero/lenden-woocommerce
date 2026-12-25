@@ -4,7 +4,7 @@ Tags: bkash, nagad, rocket, payment gateway, bangladesh
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,13 @@ No. It talks only to the Lenden server you enter: the order total, order number 
 This plugin connects to the Lenden server whose address you enter in its settings. That server is run by you (the store owner), not by the plugin author. When a buyer chooses this payment method, the plugin sends the order id and number, total, and the buyer's name, phone and email to that server to create the payment, and later reads the payment's status from it. Lenden is free software: https://github.com/navvero/lenden
 
 == Changelog ==
+
+= 1.0.3 =
+* A repeated webhook no longer cancels an order that is On hold because Lenden reversed its payment, and doesn't hold it again after you release it.
+* An order whose paid amount didn't match its total is now linked to that payment: releasing it no longer adds a wrong "already paid" note, and refunds in Lenden reach it.
+* An order paid and refunded in Lenden before the store heard of it is cancelled instead of staying Pending payment.
+* Order notes for bank transfer and QR payments no longer mention a wallet or an empty TrxID.
+* The checkout uses the same order lock as the webhook and the order-received page.
 
 = 1.0.2 =
 * A short payment puts the order On hold only once: after you check it and release the order, a later update from Lenden doesn't hold it again.

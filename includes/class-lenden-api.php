@@ -125,14 +125,14 @@ class Lenden_API {
 		if ( $status >= 300 && $status < 400 ) {
 			$location = (string) wp_remote_retrieve_header( $response, 'location' );
 			/* translators: %s: the address the server redirects to */
-			return new WP_Error( 'server_redirects', sprintf( __( 'The Lenden server URL redirects to %s. Enter the final address (usually with https:// and without or with www.) in the settings.', 'lenden-woocommerce' ), $location ? $location : '?' ), array( 'status' => $status ) );
+			return new WP_Error( 'server_redirects', sprintf( __( 'The Lenden server URL redirects to %s. Enter the final address (usually with https:// and without or with www.) in the settings.', 'lenden-woocommerce' ), $location ? $location : '?' ) );
 		}
-		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $status >= 200 && $status < 300 && is_array( $data ) && isset( $data['payment'] ) && is_array( $data['payment'] ) ) {
 			return $data['payment'];
 		}
-		$code    = isset( $data['error']['code'] ) ? (string) $data['error']['code'] : 'http_' . $status;
-		$message = isset( $data['error']['message'] ) ? (string) $data['error']['message'] : sprintf( 'Lenden answered with HTTP %d.', $status );
-		return new WP_Error( $code, $message, array( 'status' => $status ) );
+		$code    = $data['error']['code'] ?? 'http_' . $status;
+		$message = $data['error']['message'] ?? sprintf( 'Lenden answered with HTTP %d.', $status );
+		return new WP_Error( $code, $message );
 	}
 }

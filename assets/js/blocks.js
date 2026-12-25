@@ -4,9 +4,9 @@
 	const { createElement } = window.wp.element;
 	const { decodeEntities } = window.wp.htmlEntities;
 
-	const settings = getSetting( 'lenden_data', {} );
-	const title = decodeEntities( settings.title || 'bKash, Nagad, Rocket & more' );
-	const description = decodeEntities( settings.description || '' );
+	const settings = getSetting( 'lenden_data' );
+	const title = decodeEntities( settings.title );
+	const description = decodeEntities( settings.description );
 
 	const Label = () =>
 		createElement(
@@ -25,6 +25,6 @@
 		edit: createElement( Content ),
 		canMakePayment: () => true,
 		ariaLabel: title,
-		supports: { features: settings.supports || [ 'products' ] },
+		supports: { features: settings.supports },
 	} );
 } )();

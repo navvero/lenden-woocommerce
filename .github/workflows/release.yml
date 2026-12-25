@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag like v1.0.1 builds the installable zip and publishes a GitHub release with it.
+# Pushing a version tag (v*) builds the installable zip and publishes a GitHub release with it.
 # The version in the plugin header, LENDEN_WC_VERSION and readme.txt must match the tag.
 on:
   push:

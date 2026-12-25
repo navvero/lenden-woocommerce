@@ -49,7 +49,7 @@ class Lenden_Webhook {
 	 * @param int    $now    Current time.
 	 * @return bool
 	 */
-	public static function verify( $body, $header, $secret, $now ) {
+	private static function verify( $body, $header, $secret, $now ) {
 		if ( '' === $secret || '' === $header ) {
 			return false;
 		}
@@ -91,51 +91,36 @@ class Lenden_Webhook {
 		}
 		$body = $request->get_body();
 		if ( ! self::verify( $body, (string) $request->get_header( 'x_lenden_signature' ), (string) $gateway->get_option( 'webhook_secret' ), time() ) ) {
-			$gateway->log( 'Webhook with a missing, wrong or old signature refused.', 'warning' );
+			Lenden_Gateway::log( 'Webhook with a missing, wrong or old signature refused.' );
 			return self::reply( 401, 'invalid_signature' );
 		}
 
 		$event = json_decode( $body, true );
-		$type  = isset( $event['event'] ) ? (string) $event['event'] : '';
+		$type  = $event['event'] ?? '';
 		if ( 'ping' === $type ) {
-			$gateway->log( 'Webhook ping received.' );
+			Lenden_Gateway::log( 'Webhook ping received.' );
 			return self::reply( 200, 'pong' );
 		}
-		$payment_id = isset( $event['data']['payment']['id'] ) ? (string) $event['data']['payment']['id'] : '';
-		$order_id   = isset( $event['data']['payment']['metadata']['orderId'] ) ? absint( $event['data']['payment']['metadata']['orderId'] ) : 0;
-		if ( ! $order_id && isset( $event['data']['payment']['externalId'] ) && ctype_digit( (string) $event['data']['payment']['externalId'] ) ) {
-			$order_id = absint( $event['data']['payment']['externalId'] );
-		}
-		$order = $order_id ? wc_get_order( $order_id ) : null;
+		$payment_id = $event['data']['payment']['id'] ?? '';
+		// The externalId is the order id.
+		$order = wc_get_order( absint( $event['data']['payment']['externalId'] ?? 0 ) );
 		// Not one of this store's payments (another app or store sharing the secret): nothing to do.
-		if ( '' === $payment_id || ! $order || ! in_array( $payment_id, (array) $order->get_meta( '_lenden_payment_ids' ), true ) ) {
-			$gateway->log( sprintf( 'Webhook %s for payment %s ignored: no matching order.', $type, $payment_id ) );
+		if ( ! $order || ! in_array( $payment_id, (array) $order->get_meta( '_lenden_payment_ids' ), true ) ) {
+			Lenden_Gateway::log( sprintf( 'Webhook %s for payment %s ignored: no matching order.', $type, $payment_id ) );
 			return self::reply( 200, 'ignored' );
 		}
 		if ( Lenden_Gateway::ID !== $order->get_payment_method() ) {
 			// The buyer switched to another method after starting this payment; money may still have come.
-			wc_get_logger()->warning(
-				sprintf( 'Webhook %s: payment %s belongs to order %d, which now uses the payment method "%s". Applying it anyway.', $type, $payment_id, $order_id, $order->get_payment_method() ),
-				array( 'source' => 'lenden' )
-			);
+			Lenden_Gateway::log( sprintf( 'Webhook %s: payment %s belongs to order %d, which now uses the payment method "%s". Applying it anyway.', $type, $payment_id, $order->get_id(), $order->get_payment_method() ), 'warning' );
 		}
 
 		$payment = $gateway->api()->get_payment( $payment_id );
 		if ( is_wp_error( $payment ) ) {
-			$gateway->log( sprintf( 'Webhook %s: reading payment %s failed: %s', $type, $payment_id, $payment->get_error_message() ), 'error' );
+			Lenden_Gateway::log( sprintf( 'Webhook %s: reading payment %s failed: %s', $type, $payment_id, $payment->get_error_message() ), 'error' );
 			return self::reply( 503, 'lenden_unreachable' );
 		}
 
-		$done = Lenden_Gateway::with_lock(
-			$order_id,
-			static function () use ( $order_id, $payment ) {
-				$fresh = wc_get_order( $order_id );
-				if ( $fresh ) {
-					Lenden_Gateway::apply_payment( $fresh, $payment, 'webhook' );
-				}
-			}
-		);
-		if ( ! $done ) {
+		if ( ! Lenden_Gateway::apply_payment( $order->get_id(), $payment, 'webhook' ) ) {
 			return self::reply( 409, 'busy' );
 		}
 		return self::reply( 200, 'ok' );

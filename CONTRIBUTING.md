@@ -26,6 +26,6 @@ A few rules that reviews check:
 
 ## Pull requests
 1. Fork, branch from `main`, keep the change focused on one thing.
-2. CI lints every PHP file on PHP 7.4 to 8.4 and builds the zip; it must pass.
+2. CI lints every PHP file on PHP 7.4 to 8.6 and builds the zip; it must pass.
 3. Describe what changed and why, and how you checked it (which checkout, which payment states).
 4. By opening a pull request you agree that your contribution is licensed under the project's license, [GPL-2.0-or-later](LICENSE).

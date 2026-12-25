@@ -33,7 +33,7 @@ Lenden in production only calls public addresses, so the store must be reachable
 ## Releasing
 
 1. Raise the version in `lenden-woocommerce.php` (header and `LENDEN_WC_VERSION`) and in `readme.txt` (Stable tag), and add a changelog entry there. `bin/check-version.sh` checks they agree.
-2. Push a tag such as `v1.0.1`. The Release workflow builds `lenden-woocommerce.zip` and publishes a GitHub release with it and the changelog entry as notes.
+2. Push the matching tag (`v` and the version). The Release workflow builds `lenden-woocommerce.zip` and publishes a GitHub release with it and the changelog entry as notes.
 3. Copy that zip to `public/downloads/` in the Lenden repository, so every Lenden panel offers the new version.
 
 ## Hooks
@@ -53,7 +53,7 @@ docker compose -f dev/docker-compose.yml up -d
 dev/setup.sh
 ```
 
-The store is at http://localhost:8091 (admin / admin), in BDT with one product. Run Lenden on the same machine on port 5191 (in development mode, so it may call the store's localhost webhook). `dev/mu-plugins/lenden-dev.php` connects the container's requests for `localhost:5191` to the host, so the checkout links Lenden returns open in your browser. In Lenden, create an app with the webhook URL `http://localhost:8091/wp-json/lenden/v1/webhook` and enter its key and secret in the plugin settings.
+The store is at http://localhost:8091 (admin / admin), in BDT with one product. Run Lenden on the same machine with `yarn dev` (port 5173; in development it may call the store's localhost webhook). `dev/mu-plugins/lenden-dev.php` connects the container's requests for `localhost:5173` to the host, so the checkout links Lenden returns open in your browser. In Lenden, create an app with the webhook URL `http://localhost:8091/wp-json/lenden/v1/webhook` and enter its key and secret in the plugin settings.
 
 ## Contributing
 

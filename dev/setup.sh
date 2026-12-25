@@ -15,6 +15,6 @@ wp option update woocommerce_onboarding_profile '{"skipped":true}' --format=json
 wp option update woocommerce_coming_soon no
 wp wc tool run install_pages --user=admin >/dev/null 2>&1 || true
 if [ -z "$(wp post list --post_type=product --format=ids)" ]; then
-  wp wc product create --name="Test Lamp" --regular_price=150 --user=admin >/dev/null
+  wp wc product create --name="Test Product" --regular_price=150 --user=admin >/dev/null
 fi
 echo "Store: http://localhost:8091  (admin / admin)"

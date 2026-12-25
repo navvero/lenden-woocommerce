@@ -20,14 +20,12 @@ final class Lenden_Blocks extends AbstractPaymentMethodType {
 	 *
 	 * @var string
 	 */
-	protected $name = 'lenden';
+	protected $name = Lenden_Gateway::ID;
 
 	/**
-	 * Load the gateway settings.
+	 * Required by WooCommerce; the settings come from the gateway itself.
 	 */
-	public function initialize() {
-		$this->settings = get_option( 'woocommerce_lenden_settings', array() );
-	}
+	public function initialize() {}
 
 	/**
 	 * Whether the method can show (the gateway decides at checkout too).
@@ -36,7 +34,7 @@ final class Lenden_Blocks extends AbstractPaymentMethodType {
 	 */
 	public function is_active() {
 		$gateway = Lenden_Gateway::instance();
-		return $gateway ? $gateway->is_available() : false;
+		return $gateway && $gateway->is_available();
 	}
 
 	/**
@@ -61,11 +59,12 @@ final class Lenden_Blocks extends AbstractPaymentMethodType {
 	 * @return array
 	 */
 	public function get_payment_method_data() {
+		$gateway = Lenden_Gateway::instance();
 		return array(
-			'title'       => $this->get_setting( 'title' ),
-			'description' => $this->get_setting( 'description' ),
-			'icon'        => apply_filters( 'lenden_wc_icon', '' ),
-			'supports'    => array( 'products' ),
+			'title'       => $gateway->get_title(),
+			'description' => wp_strip_all_tags( $gateway->get_description() ),
+			'icon'        => $gateway->icon,
+			'supports'    => $gateway->supports,
 		);
 	}
 }

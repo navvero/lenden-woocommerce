@@ -8,8 +8,6 @@ add_action(
 	'http_api_curl',
 	static function ( $handle ) {
 		$host = getenv( 'LENDEN_DEV_HOST' );
-		if ( $host && defined( 'CURLOPT_CONNECT_TO' ) ) {
-			curl_setopt( $handle, CURLOPT_CONNECT_TO, array( $host . ':host.docker.internal:' . explode( ':', $host )[1] ) );
-		}
+		curl_setopt( $handle, CURLOPT_CONNECT_TO, array( $host . ':host.docker.internal:' . explode( ':', $host )[1] ) );
 	}
 );
